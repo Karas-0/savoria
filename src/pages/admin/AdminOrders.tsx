@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Search, Eye, X, RefreshCw, ShoppingBag } from 'lucide-react';
 import { orderApi } from '../../lib/orderApi';
 import { StatusBadge } from '../../components/ui/StatusBadge';
@@ -38,48 +38,35 @@ export default function AdminOrders() {
   const [selected, setSelected] = useState<OrderWithItems | null>(null);
   const [updating, setUpdating] = useState<string | null>(null);
 
-  // Keep the latest filter values in refs so the fetch closure always reads current values
-  const searchRef = useRef(search);
-  const statusRef = useRef(statusFilter);
-  const fetchRef = useRef<() => void>(() => { });
-
-  searchRef.current = search;
-  statusRef.current = statusFilter;
-
-  useEffect(() => {
-    let cancelled = false;
-
-    async function fetchData() {
-      setLoading(true);
-      setError(null);
-      try {
-        const { orders: o } = await orderApi.getAll({
-          status: searchRef.current ? undefined : (statusRef.current || undefined),
-          search: searchRef.current || undefined,
-          pageSize: 50,
-        });
-        if (!cancelled) setOrders(o);
-      } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load orders.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+  // All setState inside the async function — none in effect body
+  const fetchData = useCallback(async (s: string, sf: OrderStatus | '') => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { orders: o } = await orderApi.getAll({
+        status: s ? undefined : (sf || undefined),
+        search: s || undefined,
+        pageSize: 50,
+      });
+      setOrders(o);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load orders.');
+    } finally {
+      setLoading(false);
     }
-
-    fetchRef.current = fetchData;
-    fetchData();
-
-    return () => { cancelled = true; };
-  }, [search, statusFilter]); // re-fetch when filters change (server-side filtering)
-
-  // Auto-refresh every 30 s — reads fetchRef so it always has latest filters
-  useEffect(() => {
-    const id = setInterval(() => fetchRef.current(), 30_000);
-    return () => clearInterval(id);
   }, []);
 
-  const handleRetry = () => fetchRef.current();
-  const handleRefresh = () => fetchRef.current();
+  useEffect(() => {
+    fetchData(search, statusFilter);
+  }, [fetchData, search, statusFilter]);
+
+  // Auto-refresh every 30 s
+  useEffect(() => {
+    const id = setInterval(() => fetchData(search, statusFilter), 30_000);
+    return () => clearInterval(id);
+  }, [fetchData, search, statusFilter]);
+
+  const handleRefresh = () => fetchData(search, statusFilter);
 
   const updateStatus = async (orderId: string, status: OrderStatus) => {
     setUpdating(orderId);
@@ -87,7 +74,7 @@ export default function AdminOrders() {
       await orderApi.updateStatus(orderId, status);
       toast('Status updated', 'success');
       setOrders((prev) => prev.map((o) => o.id === orderId ? { ...o, status } : o));
-      if (selected?.id === orderId) setSelected((prev) => prev ? { ...prev, status } : null);
+      setSelected((prev) => prev?.id === orderId ? { ...prev, status } : prev);
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Failed to update status', 'error');
     } finally {
@@ -96,10 +83,11 @@ export default function AdminOrders() {
   };
 
   return (
-    <div className="p-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+    <div className="p-4 sm:p-6 lg:p-8">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="font-display text-3xl text-[#F5F5F5]">Orders</h1>
+          <h1 className="font-display text-2xl sm:text-3xl text-[#F5F5F5]">Orders</h1>
           <p className="text-[#6B6B6B] text-sm mt-1">{orders.length} orders shown</p>
         </div>
         <button
@@ -110,8 +98,9 @@ export default function AdminOrders() {
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 mb-6">
-        <div className="relative min-w-[200px]">
+      {/* Filters */}
+      <div className="flex flex-wrap items-center gap-3 mb-5">
+        <div className="relative flex-1 min-w-[180px] max-w-xs">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4A4A4A]" />
           <input
             value={search}
@@ -131,11 +120,12 @@ export default function AdminOrders() {
         </select>
       </div>
 
+      {/* Table */}
       <div className="bg-[#111111] border border-[#1E1E1E] rounded-xl overflow-hidden">
         {loading ? (
           <div className="flex justify-center py-16"><Spinner size="lg" /></div>
         ) : error ? (
-          <ErrorState title="Could not load orders" message={error} onRetry={handleRetry} />
+          <ErrorState title="Could not load orders" message={error} onRetry={handleRefresh} />
         ) : orders.length === 0 ? (
           <EmptyState
             icon={<ShoppingBag className="w-12 h-12" />}
@@ -148,36 +138,38 @@ export default function AdminOrders() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm min-w-[600px]">
               <thead>
                 <tr className="border-b border-[#1E1E1E]">
                   {['ID', 'Customer', 'Dish', 'Total', 'Status', 'Date', ''].map((h, i) => (
-                    <th key={i} className="text-left text-[#4A4A4A] text-xs tracking-widest uppercase font-medium px-6 py-3">{h}</th>
+                    <th key={i} className="text-left text-[#4A4A4A] text-xs tracking-widest uppercase font-medium px-4 sm:px-5 py-3">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {orders.map((order) => (
                   <tr key={order.id} className="border-b border-[#1A1A1A] hover:bg-[#1A1A1A] transition-colors">
-                    <td className="px-6 py-4">
+                    <td className="px-4 sm:px-5 py-3.5">
                       <span className="text-[#C9A050] font-mono text-xs">#{order.id.slice(0, 8)}</span>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="text-[#F5F5F5] font-medium">{order.customer_name}</div>
+                    <td className="px-4 sm:px-5 py-3.5">
+                      <div className="text-[#F5F5F5] font-medium text-sm">{order.customer_name}</div>
                       <div className="text-[#4A4A4A] text-xs mt-0.5">{order.customer_phone}</div>
                     </td>
-                    <td className="px-6 py-4 text-[#9A9A9A]">
-                      {order.order_items[0]?.dish_name ?? '—'}
+                    <td className="px-4 sm:px-5 py-3.5 text-[#9A9A9A] text-sm">
+                      <span className="truncate block max-w-[120px]">{order.order_items[0]?.dish_name ?? '—'}</span>
                       {(order.order_items[0]?.quantity ?? 0) > 1 && (
-                        <span className="text-[#4A4A4A] text-xs ml-1.5">×{order.order_items[0]?.quantity}</span>
+                        <span className="text-[#4A4A4A] text-xs">×{order.order_items[0]?.quantity}</span>
                       )}
                     </td>
-                    <td className="px-6 py-4 text-[#C9A050] font-semibold">${order.total_price.toFixed(2)}</td>
-                    <td className="px-6 py-4"><StatusBadge status={order.status} /></td>
-                    <td className="px-6 py-4 text-[#4A4A4A] text-xs">
+                    <td className="px-4 sm:px-5 py-3.5 text-[#C9A050] font-semibold text-sm whitespace-nowrap">
+                      ${order.total_price.toFixed(2)}
+                    </td>
+                    <td className="px-4 sm:px-5 py-3.5"><StatusBadge status={order.status} /></td>
+                    <td className="px-4 sm:px-5 py-3.5 text-[#4A4A4A] text-xs whitespace-nowrap">
                       {new Date(order.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-4 sm:px-5 py-3.5">
                       <button
                         onClick={() => setSelected(order)}
                         className="p-1.5 text-[#4A4A4A] hover:text-[#C9A050] hover:bg-[#C9A050]/5 rounded-lg transition-colors"
@@ -198,13 +190,13 @@ export default function AdminOrders() {
         <div className="fixed inset-0 z-50 flex items-center justify-end">
           <div className="absolute inset-0 bg-black/60 backdrop-blur-sm" onClick={() => setSelected(null)} />
           <div className="relative bg-[#111111] border-l border-[#2A2A2A] w-full max-w-md h-full overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#2A2A2A] sticky top-0 bg-[#111111] z-10">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#2A2A2A] sticky top-0 bg-[#111111] z-10">
               <h2 className="font-display text-lg text-[#F5F5F5]">Order Details</h2>
-              <button onClick={() => setSelected(null)} className="text-[#4A4A4A] hover:text-[#F5F5F5] transition-colors">
+              <button onClick={() => setSelected(null)} className="p-1.5 text-[#4A4A4A] hover:text-[#F5F5F5] hover:bg-[#1A1A1A] rounded-lg transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <div className="p-6 space-y-6">
+            <div className="p-5 space-y-5">
               <div>
                 <label className="block text-xs text-[#4A4A4A] tracking-widest uppercase font-medium mb-2">Update Status</label>
                 <select
@@ -216,17 +208,20 @@ export default function AdminOrders() {
                   {ALL_STATUSES.map((s) => <option key={s} value={s}>{STATUS_LABELS[s]}</option>)}
                 </select>
               </div>
+
               <InfoSection title="Customer">
                 <InfoRow label="Name" value={selected.customer_name} />
                 <InfoRow label="Phone" value={selected.customer_phone} />
                 <InfoRow label="Address" value={selected.delivery_address} />
                 {selected.notes && <InfoRow label="Notes" value={selected.notes} />}
               </InfoSection>
+
               <InfoSection title="Order">
                 <InfoRow label="Order ID" value={`#${selected.id.slice(0, 8)}`} mono />
                 <InfoRow label="Date" value={new Date(selected.created_at).toLocaleString()} />
                 <InfoRow label="Status" value={STATUS_LABELS[selected.status]} />
               </InfoSection>
+
               <InfoSection title="Items">
                 {selected.order_items.map((item) => (
                   <div key={item.id} className="flex justify-between text-sm py-2 border-b border-[#1E1E1E] last:border-0">
@@ -237,7 +232,7 @@ export default function AdminOrders() {
                     <div className="text-[#C9A050] font-semibold">${item.subtotal.toFixed(2)}</div>
                   </div>
                 ))}
-                <div className="flex justify-between font-semibold mt-2 pt-2">
+                <div className="flex justify-between font-semibold pt-2 mt-1">
                   <span className="text-[#9A9A9A]">Total</span>
                   <span className="text-[#C9A050]">${selected.total_price.toFixed(2)}</span>
                 </div>
@@ -263,7 +258,7 @@ function InfoRow({ label, value, mono }: { label: string; value: string; mono?: 
   return (
     <div className="flex justify-between gap-4 text-sm">
       <span className="text-[#4A4A4A] flex-shrink-0">{label}</span>
-      <span className={`text-[#9A9A9A] text-right ${mono ? 'font-mono text-xs' : ''}`}>{value}</span>
+      <span className={`text-[#9A9A9A] text-right break-all ${mono ? 'font-mono text-xs' : ''}`}>{value}</span>
     </div>
   );
 }

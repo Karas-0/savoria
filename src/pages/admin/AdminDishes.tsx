@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState, useRef, useCallback } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -39,41 +39,32 @@ export default function AdminDishes() {
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [compressing, setCompressing] = useState(false);
-  const fileRef = useRef<HTMLInputElement>(null);
 
-  // fetchRef holds the latest fetch function so retry works without re-running the effect
-  const fetchRef = useRef<() => void>(() => { });
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const { register, handleSubmit, reset, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { is_featured: false, is_available: true },
   });
 
-  useEffect(() => {
-    let cancelled = false;
-
-    async function fetchData() {
-      setLoading(true);
-      setError(null);
-      try {
-        const [d, c] = await Promise.all([dishApi.getAllAdmin(), categoryApi.getAll()]);
-        if (!cancelled) { setDishes(d); setCategories(c); }
-      } catch (err) {
-        if (!cancelled) setError(err instanceof Error ? err.message : 'Failed to load dishes.');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+  // fetchData wraps all setState calls — none leak into effect body
+  const fetchData = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const [d, c] = await Promise.all([dishApi.getAllAdmin(), categoryApi.getAll()]);
+      setDishes(d);
+      setCategories(c);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load dishes.');
+    } finally {
+      setLoading(false);
     }
-
-    fetchRef.current = fetchData;
-    fetchData();
-
-    return () => { cancelled = true; };
   }, []);
 
-  // Called after mutations to refresh the list
-  const reload = () => fetchRef.current();
-  const handleRetry = () => fetchRef.current();
+  useEffect(() => {
+    fetchData();
+  }, [fetchData]);
 
   const openCreate = () => {
     setEditing(null);
@@ -106,7 +97,7 @@ export default function AdminDishes() {
       const result = await compressImage(file);
       setImageFile(result.file);
       setImagePreview(URL.createObjectURL(result.file));
-      toast(`Image compressed: ${result.savedPercent}% smaller (${(result.compressedSize / 1024).toFixed(0)} KB)`, 'success');
+      toast(`Compressed ${result.savedPercent}% → ${(result.compressedSize / 1024).toFixed(0)} KB`, 'success');
     } catch (err) {
       setImageFile(null);
       setImagePreview(null);
@@ -138,7 +129,7 @@ export default function AdminDishes() {
         toast('Dish created', 'success');
       }
       closeModal();
-      reload();
+      fetchData();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Failed to save dish', 'error');
     } finally {
@@ -151,7 +142,7 @@ export default function AdminDishes() {
     try {
       await dishApi.delete(deleting.id);
       toast('Dish deleted', 'success');
-      reload();
+      fetchData();
     } catch (err) {
       toast(err instanceof Error ? err.message : 'Failed to delete dish', 'error');
     } finally {
@@ -164,21 +155,23 @@ export default function AdminDishes() {
   );
 
   return (
-    <div className="p-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+    <div className="p-4 sm:p-6 lg:p-8">
+      {/* Header */}
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
         <div>
-          <h1 className="font-display text-3xl text-[#F5F5F5]">Menu & Dishes</h1>
+          <h1 className="font-display text-2xl sm:text-3xl text-[#F5F5F5]">Menu & Dishes</h1>
           <p className="text-[#6B6B6B] text-sm mt-1">{dishes.length} dishes total</p>
         </div>
         <button
           onClick={openCreate}
-          className="inline-flex items-center gap-2 bg-[#C9A050] hover:bg-[#B8903D] text-[#0A0A0A] font-semibold px-5 py-2.5 rounded-lg transition-colors"
+          className="inline-flex items-center gap-2 bg-[#C9A050] hover:bg-[#B8903D] text-[#0A0A0A] font-semibold px-4 sm:px-5 py-2.5 rounded-lg transition-colors text-sm"
         >
           <Plus className="w-4 h-4" /> Add Dish
         </button>
       </div>
 
-      <div className="relative max-w-sm mb-6">
+      {/* Search */}
+      <div className="relative max-w-sm mb-5">
         <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#4A4A4A]" />
         <input
           value={search}
@@ -188,11 +181,12 @@ export default function AdminDishes() {
         />
       </div>
 
+      {/* Table */}
       <div className="bg-[#111111] border border-[#1E1E1E] rounded-xl overflow-hidden">
         {loading ? (
           <div className="flex justify-center py-16"><Spinner size="lg" /></div>
         ) : error ? (
-          <ErrorState title="Could not load dishes" message={error} onRetry={handleRetry} />
+          <ErrorState title="Could not load dishes" message={error} onRetry={fetchData} />
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={<UtensilsCrossed className="w-12 h-12" />}
@@ -208,39 +202,42 @@ export default function AdminDishes() {
           />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm min-w-[580px]">
               <thead>
                 <tr className="border-b border-[#1E1E1E]">
                   {['Dish', 'Category', 'Price', 'Status', 'Actions'].map((h) => (
-                    <th key={h} className="text-left text-[#4A4A4A] text-xs tracking-widest uppercase font-medium px-6 py-3">{h}</th>
+                    <th key={h} className="text-left text-[#4A4A4A] text-xs tracking-widest uppercase font-medium px-4 sm:px-5 py-3">{h}</th>
                   ))}
                 </tr>
               </thead>
               <tbody>
                 {filtered.map((dish) => (
                   <tr key={dish.id} className="border-b border-[#1A1A1A] hover:bg-[#1A1A1A] transition-colors">
-                    <td className="px-6 py-4">
+                    <td className="px-4 sm:px-5 py-3.5">
                       <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-lg overflow-hidden bg-[#1A1A1A] flex-shrink-0">
-                          {dish.image_url ? (
-                            <img src={dish.image_url} alt={dish.name} className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xl opacity-20">🍽</div>
-                          )}
+                        <div className="w-10 h-10 rounded-lg overflow-hidden bg-[#1A1A1A] flex-shrink-0">
+                          {dish.image_url
+                            ? <img src={dish.image_url} alt={dish.name} className="w-full h-full object-cover" />
+                            : <div className="w-full h-full flex items-center justify-center text-base opacity-20">🍽</div>
+                          }
                         </div>
-                        <div>
-                          <div className="text-[#F5F5F5] font-medium flex items-center gap-2">
-                            {dish.name}
-                            {dish.is_featured && <Star className="w-3 h-3 text-[#C9A050]" fill="currentColor" />}
+                        <div className="min-w-0">
+                          <div className="text-[#F5F5F5] font-medium text-sm flex items-center gap-1.5">
+                            <span className="truncate max-w-[120px] sm:max-w-[180px]">{dish.name}</span>
+                            {dish.is_featured && <Star className="w-3 h-3 text-[#C9A050] flex-shrink-0" fill="currentColor" />}
                           </div>
-                          <div className="text-[#4A4A4A] text-xs mt-0.5 line-clamp-1 max-w-[200px]">{dish.description}</div>
+                          <div className="text-[#4A4A4A] text-xs mt-0.5 truncate max-w-[120px] sm:max-w-[180px]">{dish.description}</div>
                         </div>
                       </div>
                     </td>
-                    <td className="px-6 py-4 text-[#6B6B6B]">{dish.category?.name ?? <span className="text-[#3A3A3A]">—</span>}</td>
-                    <td className="px-6 py-4 text-[#C9A050] font-medium">${dish.price.toFixed(2)}</td>
-                    <td className="px-6 py-4">
-                      <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md border ${dish.is_available
+                    <td className="px-4 sm:px-5 py-3.5 text-[#6B6B6B] text-sm">
+                      {dish.category?.name ?? <span className="text-[#3A3A3A]">—</span>}
+                    </td>
+                    <td className="px-4 sm:px-5 py-3.5 text-[#C9A050] font-medium text-sm whitespace-nowrap">
+                      ${dish.price.toFixed(2)}
+                    </td>
+                    <td className="px-4 sm:px-5 py-3.5">
+                      <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md border whitespace-nowrap ${dish.is_available
                           ? 'bg-emerald-500/5 border-emerald-500/20 text-emerald-400'
                           : 'bg-red-500/5 border-red-500/20 text-red-400'
                         }`}>
@@ -248,12 +245,12 @@ export default function AdminDishes() {
                         {dish.is_available ? 'Available' : 'Hidden'}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-2">
-                        <button onClick={() => openEdit(dish)} className="p-2 text-[#4A4A4A] hover:text-[#C9A050] hover:bg-[#C9A050]/5 rounded-lg transition-colors" title="Edit">
+                    <td className="px-4 sm:px-5 py-3.5">
+                      <div className="flex items-center gap-1">
+                        <button onClick={() => openEdit(dish)} className="p-1.5 text-[#4A4A4A] hover:text-[#C9A050] hover:bg-[#C9A050]/5 rounded-lg transition-colors" title="Edit">
                           <Pencil className="w-4 h-4" />
                         </button>
-                        <button onClick={() => setDeleting(dish)} className="p-2 text-[#4A4A4A] hover:text-red-400 hover:bg-red-500/5 rounded-lg transition-colors" title="Delete">
+                        <button onClick={() => setDeleting(dish)} className="p-1.5 text-[#4A4A4A] hover:text-red-400 hover:bg-red-500/5 rounded-lg transition-colors" title="Delete">
                           <Trash2 className="w-4 h-4" />
                         </button>
                       </div>
@@ -268,29 +265,28 @@ export default function AdminDishes() {
 
       {/* Modal */}
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4">
           <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" onClick={closeModal} />
-          <div className="relative bg-[#111111] border border-[#2A2A2A] rounded-xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-[#2A2A2A] sticky top-0 bg-[#111111] z-10">
-              <h2 className="font-display text-xl text-[#F5F5F5]">{editing ? 'Edit Dish' : 'New Dish'}</h2>
-              <button onClick={closeModal} className="text-[#4A4A4A] hover:text-[#F5F5F5] transition-colors">
+          <div className="relative bg-[#111111] border border-[#2A2A2A] rounded-xl w-full max-w-2xl max-h-[92vh] overflow-y-auto shadow-2xl">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-[#2A2A2A] sticky top-0 bg-[#111111] z-10">
+              <h2 className="font-display text-lg sm:text-xl text-[#F5F5F5]">{editing ? 'Edit Dish' : 'New Dish'}</h2>
+              <button onClick={closeModal} className="p-1.5 text-[#4A4A4A] hover:text-[#F5F5F5] hover:bg-[#1A1A1A] rounded-lg transition-colors">
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form onSubmit={handleSubmit(onSubmit)} className="p-6 space-y-5">
+            <form onSubmit={handleSubmit(onSubmit)} className="p-5 space-y-5">
+              {/* Image */}
               <div>
                 <label className="block text-sm font-medium text-[#9A9A9A] mb-2">Dish Image</label>
                 <div
                   onClick={() => !compressing && fileRef.current?.click()}
-                  className={`relative border-2 border-dashed rounded-xl overflow-hidden transition-colors ${compressing
-                      ? 'border-[#C9A050]/40 cursor-wait'
-                      : 'border-[#2A2A2A] hover:border-[#C9A050]/40 cursor-pointer'
+                  className={`relative border-2 border-dashed rounded-xl overflow-hidden transition-colors ${compressing ? 'border-[#C9A050]/40 cursor-wait' : 'border-[#2A2A2A] hover:border-[#C9A050]/40 cursor-pointer'
                     }`}
-                  style={{ height: imagePreview ? 'auto' : '140px' }}
+                  style={{ height: imagePreview ? 'auto' : '120px' }}
                 >
                   {imagePreview ? (
                     <div className="relative">
-                      <img src={imagePreview} alt="Preview" className="w-full h-48 object-cover" />
+                      <img src={imagePreview} alt="Preview" className="w-full h-44 object-cover" />
                       {compressing && (
                         <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center gap-2">
                           <Spinner size="md" />
@@ -300,9 +296,9 @@ export default function AdminDishes() {
                     </div>
                   ) : (
                     <div className="absolute inset-0 flex flex-col items-center justify-center gap-2">
-                      {compressing ? <Spinner size="md" /> : <Upload className="w-8 h-8 text-[#3A3A3A]" />}
-                      <span className="text-[#4A4A4A] text-sm">{compressing ? 'Compressing image…' : 'Click to upload image'}</span>
-                      {!compressing && <span className="text-[#3A3A3A] text-xs">WebP · max 1200px · 2 MB limit</span>}
+                      {compressing ? <Spinner size="sm" /> : <Upload className="w-6 h-6 text-[#3A3A3A]" />}
+                      <span className="text-[#4A4A4A] text-sm">{compressing ? 'Compressing…' : 'Click to upload'}</span>
+                      {!compressing && <span className="text-[#3A3A3A] text-xs">WebP · max 1200px · 2 MB</span>}
                     </div>
                   )}
                 </div>
@@ -330,22 +326,22 @@ export default function AdminDishes() {
                 <input {...register('ingredients')} placeholder="e.g. Beef, truffle, cream..." className={mInput(false)} />
               </MField>
               <div className="flex gap-6">
-                <label className="flex items-center gap-3 cursor-pointer">
+                <label className="flex items-center gap-2.5 cursor-pointer">
                   <input type="checkbox" {...register('is_featured')} className="w-4 h-4 accent-[#C9A050]" />
                   <span className="text-sm text-[#9A9A9A]">Featured</span>
                 </label>
-                <label className="flex items-center gap-3 cursor-pointer">
+                <label className="flex items-center gap-2.5 cursor-pointer">
                   <input type="checkbox" {...register('is_available')} className="w-4 h-4 accent-[#C9A050]" />
                   <span className="text-sm text-[#9A9A9A]">Available</span>
                 </label>
               </div>
-              <div className="flex gap-3 pt-2">
+              <div className="flex gap-3">
                 <button type="button" onClick={closeModal} className="flex-1 py-3 text-sm text-[#6B6B6B] border border-[#2A2A2A] rounded-lg hover:border-[#4A4A4A] transition-colors">
                   Cancel
                 </button>
                 <button type="submit" disabled={saving || compressing} className="flex-1 flex items-center justify-center gap-2 py-3 text-sm font-semibold bg-[#C9A050] hover:bg-[#B8903D] disabled:opacity-50 text-[#0A0A0A] rounded-lg transition-colors">
-                  {saving ? <Spinner size="sm" /> : null}
-                  {saving ? 'Saving…' : compressing ? 'Processing image…' : editing ? 'Save Changes' : 'Create Dish'}
+                  {saving && <Spinner size="sm" />}
+                  {saving ? 'Saving…' : compressing ? 'Processing…' : editing ? 'Save Changes' : 'Create Dish'}
                 </button>
               </div>
             </form>
@@ -356,7 +352,7 @@ export default function AdminDishes() {
       <ConfirmDialog
         isOpen={!!deleting}
         title="Delete Dish"
-        message={`Are you sure you want to delete "${deleting?.name}"? This action cannot be undone.`}
+        message={`Delete "${deleting?.name}"? This cannot be undone.`}
         confirmLabel="Delete"
         onConfirm={confirmDelete}
         onCancel={() => setDeleting(null)}

@@ -21,13 +21,10 @@ export default function MenuPage() {
   const [featuredOnly, setFeaturedOnly] = useState(false);
   const [sort, setSort] = useState<SortOption>('default');
 
-  // fetchRef lets the retry button call the same logic without causing
-  // an effect re-run loop (no setState in the dependency array).
   const fetchRef = useRef<() => void>(() => { });
 
   useEffect(() => {
     let cancelled = false;
-
     async function fetchData() {
       setLoading(true);
       setError(null);
@@ -40,12 +37,10 @@ export default function MenuPage() {
         if (!cancelled) setLoading(false);
       }
     }
-
     fetchRef.current = fetchData;
     fetchData();
-
     return () => { cancelled = true; };
-  }, []); // runs once on mount — filters are client-side
+  }, []);
 
   const handleRetry = () => fetchRef.current();
 
@@ -79,22 +74,39 @@ export default function MenuPage() {
   if (loading) return <PageSpinner />;
 
   return (
-    <div className="bg-[#0A0A0A] min-h-screen pt-20">
+    <div className="bg-[#0A0A0A] min-h-screen pt-[72px] md:pt-20">
+
       {/* Page header */}
-      <section className="border-b border-[#1E1E1E] py-16">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8">
+      <section className="border-b border-[#1E1E1E] py-10 sm:py-16">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8">
           <p className="text-[#C9A050] text-xs tracking-[0.3em] uppercase font-medium mb-3">
             Our Offerings
           </p>
-          <h1 className="font-display text-5xl md:text-6xl text-[#F5F5F5]">The Menu</h1>
+          <h1 className="font-display text-4xl sm:text-5xl md:text-6xl text-[#F5F5F5]">The Menu</h1>
         </div>
       </section>
 
-      {/* Filters bar */}
-      <section className="sticky top-20 z-30 bg-[#0A0A0A]/95 backdrop-blur-md border-b border-[#1E1E1E]">
-        <div className="max-w-7xl mx-auto px-6 lg:px-8 py-4">
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="relative flex-1 min-w-[200px] max-w-xs">
+      {/* Filters bar — sticky, scrollable on mobile */}
+      <section className="sticky top-[72px] md:top-20 z-30 bg-[#0A0A0A]/98 backdrop-blur-md border-b border-[#1E1E1E]">
+        <div className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-3 sm:py-4">
+
+          {/* Row 1 on mobile: search full-width */}
+          <div className="relative mb-3 sm:hidden">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B6B6B]" />
+            <input
+              type="search"
+              placeholder="Search dishes..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="w-full bg-[#1A1A1A] border border-[#2A2A2A] focus:border-[#C9A050]/40 rounded-lg pl-9 pr-4 py-2.5 text-sm text-[#F5F5F5] placeholder-[#4A4A4A] outline-none transition-colors"
+            />
+          </div>
+
+          {/* Row 2 on mobile: scrollable chips row */}
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:flex-wrap sm:gap-3 sm:overflow-visible sm:pb-0">
+
+            {/* Search — desktop only in this row */}
+            <div className="relative hidden sm:flex flex-1 min-w-[180px] max-w-xs">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#6B6B6B]" />
               <input
                 type="search"
@@ -105,10 +117,11 @@ export default function MenuPage() {
               />
             </div>
 
+            {/* Category */}
             <select
               value={selectedCategory}
               onChange={(e) => setSelectedCategory(e.target.value)}
-              className="bg-[#1A1A1A] border border-[#2A2A2A] focus:border-[#C9A050]/40 rounded-lg px-4 py-2.5 text-sm text-[#F5F5F5] outline-none transition-colors"
+              className="flex-shrink-0 bg-[#1A1A1A] border border-[#2A2A2A] focus:border-[#C9A050]/40 rounded-lg px-3 sm:px-4 py-2.5 text-sm text-[#F5F5F5] outline-none transition-colors"
             >
               <option value="">All Categories</option>
               {categories.map((c) => (
@@ -116,49 +129,53 @@ export default function MenuPage() {
               ))}
             </select>
 
-            <div className="flex items-center gap-2">
-              <SlidersHorizontal className="w-4 h-4 text-[#6B6B6B]" />
+            {/* Sort */}
+            <div className="flex items-center gap-1.5 flex-shrink-0">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#6B6B6B] hidden sm:block" />
               <select
                 value={sort}
                 onChange={(e) => setSort(e.target.value as SortOption)}
-                className="bg-[#1A1A1A] border border-[#2A2A2A] focus:border-[#C9A050]/40 rounded-lg px-4 py-2.5 text-sm text-[#F5F5F5] outline-none transition-colors"
+                className="bg-[#1A1A1A] border border-[#2A2A2A] focus:border-[#C9A050]/40 rounded-lg px-3 sm:px-4 py-2.5 text-sm text-[#F5F5F5] outline-none transition-colors"
               >
-                <option value="default">Default Order</option>
-                <option value="price_asc">Price: Low to High</option>
-                <option value="price_desc">Price: High to Low</option>
-                <option value="name">Name A–Z</option>
+                <option value="default">Sort</option>
+                <option value="price_asc">Price ↑</option>
+                <option value="price_desc">Price ↓</option>
+                <option value="name">A–Z</option>
               </select>
             </div>
 
+            {/* Featured toggle */}
             <button
               onClick={() => setFeaturedOnly(!featuredOnly)}
-              className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-medium border transition-all ${featuredOnly
+              className={`flex-shrink-0 inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-medium border transition-all whitespace-nowrap ${featuredOnly
                   ? 'bg-[#C9A050]/10 border-[#C9A050]/30 text-[#C9A050]'
                   : 'bg-transparent border-[#2A2A2A] text-[#6B6B6B] hover:text-[#F5F5F5]'
                 }`}
             >
               <Star className="w-3.5 h-3.5" fill={featuredOnly ? 'currentColor' : 'none'} />
-              Featured
+              <span className="hidden xs:inline">Featured</span>
             </button>
 
+            {/* Clear */}
             {hasFilters && (
               <button
                 onClick={clearFilters}
-                className="inline-flex items-center gap-1.5 text-sm text-[#6B6B6B] hover:text-red-400 transition-colors"
+                className="flex-shrink-0 inline-flex items-center gap-1 text-sm text-[#6B6B6B] hover:text-red-400 transition-colors whitespace-nowrap"
               >
-                <X className="w-4 h-4" /> Clear
+                <X className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Clear</span>
               </button>
             )}
 
-            <div className="ml-auto text-[#3A3A3A] text-sm">
+            <span className="ml-auto flex-shrink-0 text-[#3A3A3A] text-xs sm:text-sm whitespace-nowrap">
               {filtered.length} {filtered.length === 1 ? 'dish' : 'dishes'}
-            </div>
+            </span>
           </div>
         </div>
       </section>
 
       {/* Results */}
-      <section className="max-w-7xl mx-auto px-6 lg:px-8 py-12">
+      <section className="max-w-7xl mx-auto px-5 sm:px-6 lg:px-8 py-8 sm:py-12">
         {error ? (
           <ErrorState title="Could not load menu" message={error} onRetry={handleRetry} />
         ) : filtered.length === 0 ? (
@@ -186,7 +203,7 @@ export default function MenuPage() {
             }
           />
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
             {filtered.map((dish) => <DishCard key={dish.id} dish={dish} />)}
           </div>
         )}
