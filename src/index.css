@@ -2,6 +2,10 @@
 @import "tailwindcss";
 
 @theme {
+  /* Core Layout */
+  --container-7xl: 80rem;
+  
+  /* Colors */
   --color-dark-900: #0A0A0A;
   --color-dark-800: #1A1A1A;
   --color-dark-700: #2A2A2A;
@@ -9,6 +13,8 @@
   --color-bronze: #C9A050;
   --color-bronze-light: #D4B571;
   --color-bronze-dark: #B8903D;
+  
+  /* Fonts */
   --font-display: 'Playfair Display', serif;
   --font-sans: 'Inter', sans-serif;
 }
