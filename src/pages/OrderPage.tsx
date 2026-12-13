@@ -38,6 +38,14 @@ export default function OrderPage() {
   const quantity = watch('quantity');
 
   useEffect(() => {
+    if (dish) {
+      document.title = `Order ${dish.name} — Savoria`;
+    } else {
+      document.title = 'Place Order — Savoria';
+    }
+  }, [dish]);
+
+  useEffect(() => {
     if (!id) { setLoading(false); return; }
     dishApi.getById(id)
       .then(setDish)

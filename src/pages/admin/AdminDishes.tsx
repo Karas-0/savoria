@@ -47,6 +47,10 @@ export default function AdminDishes() {
     defaultValues: { is_featured: false, is_available: true },
   });
 
+  useEffect(() => {
+    document.title = 'Manage Dishes — Savoria Admin';
+  }, []);
+
   // fetchData wraps all setState calls — none leak into effect body
   const fetchData = useCallback(async () => {
     setLoading(true);
@@ -238,8 +242,8 @@ export default function AdminDishes() {
                     </td>
                     <td className="px-4 sm:px-5 py-3.5">
                       <span className={`inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1 rounded-md border whitespace-nowrap ${dish.is_available
-                          ? 'bg-emerald-500/5 border-emerald-500/20 text-emerald-400'
-                          : 'bg-red-500/5 border-red-500/20 text-red-400'
+                        ? 'bg-emerald-500/5 border-emerald-500/20 text-emerald-400'
+                        : 'bg-red-500/5 border-red-500/20 text-red-400'
                         }`}>
                         {dish.is_available ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
                         {dish.is_available ? 'Available' : 'Hidden'}

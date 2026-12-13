@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
 import { ArrowRight, Leaf, Users, Flame } from 'lucide-react';
 
 const INTERIOR = 'https://images.unsplash.com/photo-1555396273-367ea4eb4db5?w=900&q=80';
@@ -21,6 +22,10 @@ const PILLARS = [
 ];
 
 export default function AboutPage() {
+  useEffect(() => {
+    document.title = 'About Us — Savoria Restaurant';
+  }, []);
+
   return (
     <div className="bg-[#0A0A0A] pt-[72px] md:pt-20">
 

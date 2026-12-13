@@ -41,6 +41,10 @@ function StatCard({ icon: Icon, label, value, color }: {
 export default function AdminDashboard() {
   const { user } = useAuth();
   const [stats, setStats] = useState<Stats | null>(null);
+
+  useEffect(() => {
+    document.title = 'Dashboard — Savoria Admin';
+  }, []);
   const [recentOrders, setRecentOrders] = useState<OrderWithItems[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

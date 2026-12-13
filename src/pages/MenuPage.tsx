@@ -24,6 +24,10 @@ export default function MenuPage() {
   const fetchRef = useRef<() => void>(() => { });
 
   useEffect(() => {
+    document.title = 'Menu — Savoria Restaurant';
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     async function fetchData() {
       setLoading(true);
@@ -148,8 +152,8 @@ export default function MenuPage() {
             <button
               onClick={() => setFeaturedOnly(!featuredOnly)}
               className={`flex-shrink-0 inline-flex items-center gap-1.5 px-3 sm:px-4 py-2.5 rounded-lg text-sm font-medium border transition-all whitespace-nowrap ${featuredOnly
-                  ? 'bg-[#C9A050]/10 border-[#C9A050]/30 text-[#C9A050]'
-                  : 'bg-transparent border-[#2A2A2A] text-[#6B6B6B] hover:text-[#F5F5F5]'
+                ? 'bg-[#C9A050]/10 border-[#C9A050]/30 text-[#C9A050]'
+                : 'bg-transparent border-[#2A2A2A] text-[#6B6B6B] hover:text-[#F5F5F5]'
                 }`}
             >
               <Star className="w-3.5 h-3.5" fill={featuredOnly ? 'currentColor' : 'none'} />

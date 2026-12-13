@@ -38,6 +38,10 @@ export default function AdminOrders() {
   const [selected, setSelected] = useState<OrderWithItems | null>(null);
   const [updating, setUpdating] = useState<string | null>(null);
 
+  useEffect(() => {
+    document.title = 'Manage Orders — Savoria Admin';
+  }, []);
+
   // All setState inside the async function — none in effect body
   const fetchData = useCallback(async (s: string, sf: OrderStatus | '') => {
     setLoading(true);

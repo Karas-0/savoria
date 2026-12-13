@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -8,17 +8,21 @@ import { useAuth } from '../../hooks/useAuth';
 import { Spinner } from '../../components/ui/Spinner';
 
 const schema = z.object({
-  email:    z.string().email('Enter a valid email address'),
+  email: z.string().email('Enter a valid email address'),
   password: z.string().min(6, 'Password must be at least 6 characters'),
 });
 
 type FormValues = z.infer<typeof schema>;
 
 export default function LoginPage() {
-  const { signIn }   = useAuth();
-  const navigate     = useNavigate();
+  const { signIn } = useAuth();
+  const navigate = useNavigate();
   const [showPw, setShowPw] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+
+  useEffect(() => {
+    document.title = 'Admin Login — Savoria';
+  }, []);
 
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<FormValues>({
     resolver: zodResolver(schema),
@@ -61,9 +65,8 @@ export default function LoginPage() {
               type="email"
               autoComplete="email"
               placeholder="admin@savoria.com"
-              className={`w-full bg-[#1A1A1A] border ${
-                errors.email ? 'border-red-500/50' : 'border-[#2A2A2A] focus:border-[#C9A050]/40'
-              } rounded-lg px-4 py-3 text-[#F5F5F5] placeholder-[#4A4A4A] outline-none transition-colors text-sm`}
+              className={`w-full bg-[#1A1A1A] border ${errors.email ? 'border-red-500/50' : 'border-[#2A2A2A] focus:border-[#C9A050]/40'
+                } rounded-lg px-4 py-3 text-[#F5F5F5] placeholder-[#4A4A4A] outline-none transition-colors text-sm`}
             />
             {errors.email && <p className="mt-1.5 text-red-400 text-xs">{errors.email.message}</p>}
           </div>
@@ -77,9 +80,8 @@ export default function LoginPage() {
                 type={showPw ? 'text' : 'password'}
                 autoComplete="current-password"
                 placeholder="••••••••"
-                className={`w-full bg-[#1A1A1A] border ${
-                  errors.password ? 'border-red-500/50' : 'border-[#2A2A2A] focus:border-[#C9A050]/40'
-                } rounded-lg px-4 py-3 pr-11 text-[#F5F5F5] placeholder-[#4A4A4A] outline-none transition-colors text-sm`}
+                className={`w-full bg-[#1A1A1A] border ${errors.password ? 'border-red-500/50' : 'border-[#2A2A2A] focus:border-[#C9A050]/40'
+                  } rounded-lg px-4 py-3 pr-11 text-[#F5F5F5] placeholder-[#4A4A4A] outline-none transition-colors text-sm`}
               />
               <button
                 type="button"

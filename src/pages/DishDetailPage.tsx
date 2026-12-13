@@ -19,6 +19,14 @@ export default function DishDetailPage() {
   const fetchRef = useRef<() => void>(() => { });
 
   useEffect(() => {
+    if (dish) {
+      document.title = `${dish.name} — Savoria Menu`;
+    } else {
+      document.title = 'Dish Details — Savoria Menu';
+    }
+  }, [dish]);
+
+  useEffect(() => {
     if (!id) { setNotFound(true); setLoading(false); return; }
 
     let cancelled = false;

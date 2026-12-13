@@ -24,6 +24,10 @@ export default function HomePage() {
   const [loadingDishes, setLoadingDishes] = useState(true);
 
   useEffect(() => {
+    document.title = 'Savoria — Fine Dining Restaurant';
+  }, []);
+
+  useEffect(() => {
     dishApi.getFeatured()
       .then(setFeatured)
       .catch(() => { })
